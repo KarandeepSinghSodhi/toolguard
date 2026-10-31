@@ -1,5 +1,6 @@
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory, Parser, Subcommand};
 use std::fs;
+use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
@@ -17,7 +18,7 @@ use toolguard_mcp::McpProxy;
 )]
 struct Cli {
     #[command(subcommand)]
-    command: Commands,
+    command: Option<Commands>,
 }
 
 #[derive(Subcommand, Debug)]
@@ -52,6 +53,13 @@ enum Commands {
         command: Vec<String>,
     },
 
+    /// Run as a standalone MCP server providing schema validation and error diff tools
+    Serve {
+        /// Coercion mode: 'strict', 'lenient' (default), or 'report-only'
+        #[arg(short, long, default_value = "lenient")]
+        mode: String,
+    },
+
     /// Run synthetic and mutation benchmarks across the corpus
     Bench {
         /// Path to corpus directory containing schemas and mutations
@@ -62,6 +70,23 @@ enum Commands {
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let cli = Cli::parse();
+
+    let command = match cli.command {
+        Some(cmd) => cmd,
+        None => {
+            if !std::io::stdin().is_terminal() {
+                Commands::Serve {
+                    mode: "lenient".into(),
+                }
+            } else {
+                let mut cmd = Cli::command();
+                cmd.print_help()?;
+                return Ok(());
+            }
+        }
+    };
+
     // Initialize tracing to stderr
     tracing_subscriber::fmt()
         .with_env_filter(
@@ -71,9 +96,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .with_writer(std::io::stderr)
         .init();
 
-    let cli = Cli::parse();
-
-    match cli.command {
+    match command {
         Commands::Check {
             schema,
             input,
@@ -95,6 +118,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .await
                 .map_err(Box::<dyn std::error::Error>::from)
         }
+
+        Commands::Serve { mode } => run_serve(&mode).await,
 
         Commands::Bench { corpus_dir } => run_benchmark(&corpus_dir),
     }
@@ -328,6 +353,214 @@ fn run_benchmark(corpus_dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     println!("Latency p95:                  {} µs", p95);
     println!("Latency p99:                  {} µs", p99);
     println!("===================================================\n");
+
+    Ok(())
+}
+
+async fn run_serve(mode_str: &str) -> Result<(), Box<dyn std::error::Error>> {
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+    let mode = match mode_str.to_lowercase().as_str() {
+        "strict" => CoercionMode::Strict,
+        "report-only" => CoercionMode::ReportOnly,
+        _ => CoercionMode::Lenient,
+    };
+
+    let stdin = tokio::io::stdin();
+    let mut reader = BufReader::new(stdin).lines();
+    let mut stdout = tokio::io::stdout();
+
+    while let Ok(Some(line)) = reader.next_line().await {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+
+        let Ok(req) = serde_json::from_str::<serde_json::Value>(trimmed) else {
+            continue;
+        };
+
+        let id = req.get("id").cloned();
+        let method = req.get("method").and_then(|m| m.as_str()).unwrap_or("");
+
+        match method {
+            "initialize" => {
+                let resp = serde_json::json!({
+                    "jsonrpc": "2.0",
+                    "id": id,
+                    "result": {
+                        "protocolVersion": "2024-11-05",
+                        "capabilities": {
+                            "tools": {}
+                        },
+                        "serverInfo": {
+                            "name": "toolguard",
+                            "version": env!("CARGO_PKG_VERSION")
+                        }
+                    }
+                });
+                let mut out_str = serde_json::to_string(&resp)?;
+                out_str.push('\n');
+                stdout.write_all(out_str.as_bytes()).await?;
+                stdout.flush().await?;
+            }
+            "notifications/initialized" => {}
+            "ping" => {
+                let resp = serde_json::json!({
+                    "jsonrpc": "2.0",
+                    "id": id,
+                    "result": {}
+                });
+                let mut out_str = serde_json::to_string(&resp)?;
+                out_str.push('\n');
+                stdout.write_all(out_str.as_bytes()).await?;
+                stdout.flush().await?;
+            }
+            "tools/list" => {
+                let resp = serde_json::json!({
+                    "jsonrpc": "2.0",
+                    "id": id,
+                    "result": {
+                        "tools": [
+                            {
+                                "name": "toolguard_validate",
+                                "title": "Validate and Coerce LLM Tool Arguments",
+                                "description": "Validates arguments against a JSON schema in <50µs. Automatically fixes safe type mismatches (numeric strings, string booleans, arrays, enum typos) and returns model-readable diffs for invalid calls.",
+                                "inputSchema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "tool_name": {
+                                            "type": "string",
+                                            "description": "The name of the tool to guard"
+                                        },
+                                        "schema": {
+                                            "type": "object",
+                                            "description": "The JSON Schema definition of the tool parameters"
+                                        },
+                                        "arguments": {
+                                            "type": "object",
+                                            "description": "The argument object generated by the model"
+                                        },
+                                        "mode": {
+                                            "type": "string",
+                                            "enum": ["lenient", "strict", "report-only"],
+                                            "default": "lenient",
+                                            "description": "Coercion mode"
+                                        }
+                                    },
+                                    "required": ["tool_name", "schema", "arguments"]
+                                }
+                            }
+                        ]
+                    }
+                });
+                let mut out_str = serde_json::to_string(&resp)?;
+                out_str.push('\n');
+                stdout.write_all(out_str.as_bytes()).await?;
+                stdout.flush().await?;
+            }
+            "tools/call" => {
+                let params = req.get("params");
+                let name = params.and_then(|p| p.get("name")).and_then(|n| n.as_str()).unwrap_or("");
+                let args = params.and_then(|p| p.get("arguments")).cloned().unwrap_or(serde_json::json!({}));
+
+                if name == "toolguard_validate" {
+                    let target_tool = args.get("tool_name").and_then(|t| t.as_str()).unwrap_or("target_tool");
+                    let target_schema = args.get("schema").cloned().unwrap_or(serde_json::json!({}));
+                    let target_args = args.get("arguments").cloned().unwrap_or(serde_json::json!({}));
+                    let call_mode_str = args.get("mode").and_then(|m| m.as_str()).unwrap_or("lenient");
+                    let call_mode = match call_mode_str {
+                        "strict" => CoercionMode::Strict,
+                        "report-only" => CoercionMode::ReportOnly,
+                        _ => mode,
+                    };
+
+                    let custom_guard = ToolGuard::new(ToolGuardConfig {
+                        default_mode: call_mode,
+                        allow_unregistered_tools: false,
+                        ..Default::default()
+                    });
+                    let _ = custom_guard.register_tool(ToolDefinition {
+                        name: target_tool.to_string(),
+                        description: None,
+                        input_schema: target_schema,
+                        is_destructive: false,
+                    });
+
+                    let verdict = custom_guard.guard_call(target_tool, target_args, None);
+
+                    let (content_text, is_error) = match verdict {
+                        GuardVerdict::Pass { arguments, flags, latency_us } => {
+                            let msg = serde_json::json!({
+                                "status": "pass",
+                                "arguments": arguments,
+                                "coercions_applied": flags,
+                                "latency_us": latency_us
+                            });
+                            (serde_json::to_string_pretty(&msg).unwrap_or_default(), false)
+                        }
+                        GuardVerdict::Reject { error_message, validation_errors, policy_violation, latency_us } => {
+                            let msg = serde_json::json!({
+                                "status": "reject",
+                                "model_correction_prompt": error_message,
+                                "validation_errors": validation_errors,
+                                "policy_violation": policy_violation,
+                                "latency_us": latency_us
+                            });
+                            (serde_json::to_string_pretty(&msg).unwrap_or_default(), true)
+                        }
+                    };
+
+                    let resp = serde_json::json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "result": {
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": content_text
+                                }
+                            ],
+                            "isError": is_error
+                        }
+                    });
+                    let mut out_str = serde_json::to_string(&resp)?;
+                    out_str.push('\n');
+                    stdout.write_all(out_str.as_bytes()).await?;
+                    stdout.flush().await?;
+                } else {
+                    let resp = serde_json::json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "error": {
+                            "code": -32601,
+                            "message": format!("Unknown tool: {}", name)
+                        }
+                    });
+                    let mut out_str = serde_json::to_string(&resp)?;
+                    out_str.push('\n');
+                    stdout.write_all(out_str.as_bytes()).await?;
+                    stdout.flush().await?;
+                }
+            }
+            _ => {
+                if let Some(id_val) = id {
+                    let resp = serde_json::json!({
+                        "jsonrpc": "2.0",
+                        "id": id_val,
+                        "error": {
+                            "code": -32601,
+                            "message": format!("Method not found: {}", method)
+                        }
+                    });
+                    let mut out_str = serde_json::to_string(&resp)?;
+                    out_str.push('\n');
+                    stdout.write_all(out_str.as_bytes()).await?;
+                    stdout.flush().await?;
+                }
+            }
+        }
+    }
 
     Ok(())
 }
