@@ -13,8 +13,8 @@ edition = "2021"
 rust-version = "1.80.0"
 license = "MIT OR Apache-2.0"
 readme = "README.md"
-homepage = "https://github.com/toolguard/toolguard"
-repository = "https://github.com/toolguard/toolguard"
+homepage = "https://github.com/KarandeepSinghSodhi/toolguard"
+repository = "https://github.com/KarandeepSinghSodhi/toolguard"
 keywords = ["llm", "agents", "mcp", "json-schema", "validation"]
 categories = ["development-tools", "command-line-utilities", "asynchronous"]
 
