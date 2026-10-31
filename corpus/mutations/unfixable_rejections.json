@@ -1,0 +1,36 @@
+[
+  {
+    "tool": "postgres_query",
+    "description": "Missing required sql field",
+    "input": {
+      "timeout_ms": 1000
+    },
+    "expected_outcome": "reject"
+  },
+  {
+    "tool": "filesystem_write",
+    "description": "Missing required path and content",
+    "input": {
+      "overwrite": true
+    },
+    "expected_outcome": "reject"
+  },
+  {
+    "tool": "brave_search",
+    "description": "Unparseable string for numeric count",
+    "input": {
+      "query": "Rust",
+      "count": "twenty"
+    },
+    "expected_outcome": "reject"
+  },
+  {
+    "tool": "weather_forecast",
+    "description": "Completely invalid enum value with distance > 1",
+    "input": {
+      "location": "Paris",
+      "units": "kelvin"
+    },
+    "expected_outcome": "reject"
+  }
+]

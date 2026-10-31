@@ -1,0 +1,62 @@
+[
+  {
+    "tool": "postgres_query",
+    "description": "Stringified timeout and boolean",
+    "input": {
+      "sql": "SELECT * FROM users",
+      "timeout_ms": "3000",
+      "read_only": "true"
+    },
+    "expected_outcome": "pass"
+  },
+  {
+    "tool": "postgres_query",
+    "description": "Scalar string wrapped into params array",
+    "input": {
+      "sql": "SELECT * FROM users WHERE email = $1",
+      "params": "admin@example.com"
+    },
+    "expected_outcome": "pass"
+  },
+  {
+    "tool": "brave_search",
+    "description": "Stringified count and uppercase enum safesearch",
+    "input": {
+      "query": "Rust LangGraph alternatives",
+      "count": "20",
+      "safesearch": "MODERATE"
+    },
+    "expected_outcome": "pass"
+  },
+  {
+    "tool": "brave_search",
+    "description": "Enum with 1-character typo",
+    "input": {
+      "query": "Model Context Protocol",
+      "safesearch": "strit"
+    },
+    "expected_outcome": "pass"
+  },
+  {
+    "tool": "weather_forecast",
+    "description": "Stringified days and uppercase boolean",
+    "input": {
+      "location": "Tokyo",
+      "days": "5",
+      "units": "Celsius",
+      "hourly": "True"
+    },
+    "expected_outcome": "pass"
+  },
+  {
+    "tool": "filesystem_write",
+    "description": "Stringified boolean and extra unneeded property",
+    "input": {
+      "path": "/tmp/output.txt",
+      "content": "Hello World",
+      "overwrite": "true",
+      "extra_comment": "written by agent"
+    },
+    "expected_outcome": "pass"
+  }
+]

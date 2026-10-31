@@ -1,0 +1,20 @@
+[package]
+name = "toolguard-mcp"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+readme = "README.md"
+description = "Transparent Model Context Protocol (MCP) stdio and HTTP proxy for LLM tool call validation"
+
+[dependencies]
+toolguard-core = { path = "../toolguard-core" }
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+thiserror.workspace = true
+async-trait.workspace = true
+
+
