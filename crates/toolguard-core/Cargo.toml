@@ -6,6 +6,10 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 readme = "README.md"
+homepage.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
 description = "Core schema validation, safe coercion, and model-readable error rendering for LLM tool calls"
 
 [dependencies]

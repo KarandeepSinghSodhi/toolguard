@@ -1,20 +1,24 @@
 [package]
-name = "toolguard-cli"
+name = "toolguard"
 version.workspace = true
 authors.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 readme = "README.md"
-description = "CLI tool and MCP proxy for ToolGuard"
+homepage.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+description = "CLI tool and MCP proxy for ToolGuard - auto-repair and validate LLM tool calls"
 
 [[bin]]
 name = "toolguard"
 path = "src/main.rs"
 
 [dependencies]
-toolguard-core = { path = "../toolguard-core" }
-toolguard-mcp = { path = "../toolguard-mcp" }
+toolguard-core = { path = "../toolguard-core", version = "0.1.0" }
+toolguard-mcp = { path = "../toolguard-mcp", version = "0.1.0" }
 clap.workspace = true
 tokio.workspace = true
 serde.workspace = true

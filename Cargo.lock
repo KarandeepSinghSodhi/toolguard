@@ -992,7 +992,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "toolguard-cli"
+name = "toolguard"
 version = "0.1.0"
 dependencies = [
  "clap",
