@@ -134,7 +134,10 @@ impl ToolGuard {
 
         let active_mode = if let Some(m) = mode_override {
             m
-        } else if self.policy.should_enforce_strict_for_destructive(is_destructive) {
+        } else if self
+            .policy
+            .should_enforce_strict_for_destructive(is_destructive)
+        {
             CoercionMode::Strict
         } else {
             self.default_mode

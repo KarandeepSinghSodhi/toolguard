@@ -4,9 +4,7 @@ use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
-use toolguard_core::{
-    CoercionMode, GuardVerdict, ToolDefinition, ToolGuard, ToolGuardConfig,
-};
+use toolguard_core::{CoercionMode, GuardVerdict, ToolDefinition, ToolGuard, ToolGuardConfig};
 use toolguard_mcp::McpProxy;
 
 #[derive(Parser, Debug)]
@@ -333,7 +331,10 @@ fn run_benchmark(corpus_dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     }
 
     latencies_us.sort_unstable();
-    let p50 = latencies_us.get(latencies_us.len() / 2).copied().unwrap_or(0);
+    let p50 = latencies_us
+        .get(latencies_us.len() / 2)
+        .copied()
+        .unwrap_or(0);
     let p95 = latencies_us
         .get((latencies_us.len() as f64 * 0.95) as usize)
         .copied()
@@ -345,9 +346,21 @@ fn run_benchmark(corpus_dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
 
     println!("\n================ BENCHMARK RESULTS ================");
     println!("Total Test Cases Evaluated:   {}", total_cases);
-    println!("Auto-Repaired by Coercion:    {} ({:.1}%)", auto_fixed_count, (auto_fixed_count as f64 / total_cases as f64) * 100.0);
-    println!("Correctly Rejected & Duffed:  {} ({:.1}%)", properly_rejected_count, (properly_rejected_count as f64 / total_cases as f64) * 100.0);
-    println!("Total Handled Correctly:      {} ({:.1}%)", auto_fixed_count + properly_rejected_count, ((auto_fixed_count + properly_rejected_count) as f64 / total_cases as f64) * 100.0);
+    println!(
+        "Auto-Repaired by Coercion:    {} ({:.1}%)",
+        auto_fixed_count,
+        (auto_fixed_count as f64 / total_cases as f64) * 100.0
+    );
+    println!(
+        "Correctly Rejected & Duffed:  {} ({:.1}%)",
+        properly_rejected_count,
+        (properly_rejected_count as f64 / total_cases as f64) * 100.0
+    );
+    println!(
+        "Total Handled Correctly:      {} ({:.1}%)",
+        auto_fixed_count + properly_rejected_count,
+        ((auto_fixed_count + properly_rejected_count) as f64 / total_cases as f64) * 100.0
+    );
     println!("---------------------------------------------------");
     println!("Latency p50:                  {} µs", p50);
     println!("Latency p95:                  {} µs", p95);
@@ -380,187 +393,324 @@ async fn run_serve(mode_str: &str) -> Result<(), Box<dyn std::error::Error>> {
             continue;
         };
 
-        let id = req.get("id").cloned();
-        let method = req.get("method").and_then(|m| m.as_str()).unwrap_or("");
-
-        match method {
-            "initialize" => {
-                let resp = serde_json::json!({
-                    "jsonrpc": "2.0",
-                    "id": id,
-                    "result": {
-                        "protocolVersion": "2024-11-05",
-                        "capabilities": {
-                            "tools": {}
-                        },
-                        "serverInfo": {
-                            "name": "toolguard",
-                            "version": env!("CARGO_PKG_VERSION")
-                        }
-                    }
-                });
-                let mut out_str = serde_json::to_string(&resp)?;
-                out_str.push('\n');
-                stdout.write_all(out_str.as_bytes()).await?;
-                stdout.flush().await?;
-            }
-            "notifications/initialized" => {}
-            "ping" => {
-                let resp = serde_json::json!({
-                    "jsonrpc": "2.0",
-                    "id": id,
-                    "result": {}
-                });
-                let mut out_str = serde_json::to_string(&resp)?;
-                out_str.push('\n');
-                stdout.write_all(out_str.as_bytes()).await?;
-                stdout.flush().await?;
-            }
-            "tools/list" => {
-                let resp = serde_json::json!({
-                    "jsonrpc": "2.0",
-                    "id": id,
-                    "result": {
-                        "tools": [
-                            {
-                                "name": "toolguard_validate",
-                                "title": "Validate and Coerce LLM Tool Arguments",
-                                "description": "Validates arguments against a JSON schema in <50µs. Automatically fixes safe type mismatches (numeric strings, string booleans, arrays, enum typos) and returns model-readable diffs for invalid calls.",
-                                "inputSchema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "tool_name": {
-                                            "type": "string",
-                                            "description": "The name of the tool to guard"
-                                        },
-                                        "schema": {
-                                            "type": "object",
-                                            "description": "The JSON Schema definition of the tool parameters"
-                                        },
-                                        "arguments": {
-                                            "type": "object",
-                                            "description": "The argument object generated by the model"
-                                        },
-                                        "mode": {
-                                            "type": "string",
-                                            "enum": ["lenient", "strict", "report-only"],
-                                            "default": "lenient",
-                                            "description": "Coercion mode"
-                                        }
-                                    },
-                                    "required": ["tool_name", "schema", "arguments"]
-                                }
-                            }
-                        ]
-                    }
-                });
-                let mut out_str = serde_json::to_string(&resp)?;
-                out_str.push('\n');
-                stdout.write_all(out_str.as_bytes()).await?;
-                stdout.flush().await?;
-            }
-            "tools/call" => {
-                let params = req.get("params");
-                let name = params.and_then(|p| p.get("name")).and_then(|n| n.as_str()).unwrap_or("");
-                let args = params.and_then(|p| p.get("arguments")).cloned().unwrap_or(serde_json::json!({}));
-
-                if name == "toolguard_validate" {
-                    let target_tool = args.get("tool_name").and_then(|t| t.as_str()).unwrap_or("target_tool");
-                    let target_schema = args.get("schema").cloned().unwrap_or(serde_json::json!({}));
-                    let target_args = args.get("arguments").cloned().unwrap_or(serde_json::json!({}));
-                    let call_mode_str = args.get("mode").and_then(|m| m.as_str()).unwrap_or("lenient");
-                    let call_mode = match call_mode_str {
-                        "strict" => CoercionMode::Strict,
-                        "report-only" => CoercionMode::ReportOnly,
-                        _ => mode,
-                    };
-
-                    let custom_guard = ToolGuard::new(ToolGuardConfig {
-                        default_mode: call_mode,
-                        allow_unregistered_tools: false,
-                        ..Default::default()
-                    });
-                    let _ = custom_guard.register_tool(ToolDefinition {
-                        name: target_tool.to_string(),
-                        description: None,
-                        input_schema: target_schema,
-                        is_destructive: false,
-                    });
-
-                    let verdict = custom_guard.guard_call(target_tool, target_args, None);
-
-                    let (content_text, is_error) = match verdict {
-                        GuardVerdict::Pass { arguments, flags, latency_us } => {
-                            let msg = serde_json::json!({
-                                "status": "pass",
-                                "arguments": arguments,
-                                "coercions_applied": flags,
-                                "latency_us": latency_us
-                            });
-                            (serde_json::to_string_pretty(&msg).unwrap_or_default(), false)
-                        }
-                        GuardVerdict::Reject { error_message, validation_errors, policy_violation, latency_us } => {
-                            let msg = serde_json::json!({
-                                "status": "reject",
-                                "model_correction_prompt": error_message,
-                                "validation_errors": validation_errors,
-                                "policy_violation": policy_violation,
-                                "latency_us": latency_us
-                            });
-                            (serde_json::to_string_pretty(&msg).unwrap_or_default(), true)
-                        }
-                    };
-
-                    let resp = serde_json::json!({
-                        "jsonrpc": "2.0",
-                        "id": id,
-                        "result": {
-                            "content": [
-                                {
-                                    "type": "text",
-                                    "text": content_text
-                                }
-                            ],
-                            "isError": is_error
-                        }
-                    });
-                    let mut out_str = serde_json::to_string(&resp)?;
-                    out_str.push('\n');
-                    stdout.write_all(out_str.as_bytes()).await?;
-                    stdout.flush().await?;
-                } else {
-                    let resp = serde_json::json!({
-                        "jsonrpc": "2.0",
-                        "id": id,
-                        "error": {
-                            "code": -32601,
-                            "message": format!("Unknown tool: {}", name)
-                        }
-                    });
-                    let mut out_str = serde_json::to_string(&resp)?;
-                    out_str.push('\n');
-                    stdout.write_all(out_str.as_bytes()).await?;
-                    stdout.flush().await?;
-                }
-            }
-            _ => {
-                if let Some(id_val) = id {
-                    let resp = serde_json::json!({
-                        "jsonrpc": "2.0",
-                        "id": id_val,
-                        "error": {
-                            "code": -32601,
-                            "message": format!("Method not found: {}", method)
-                        }
-                    });
-                    let mut out_str = serde_json::to_string(&resp)?;
-                    out_str.push('\n');
-                    stdout.write_all(out_str.as_bytes()).await?;
-                    stdout.flush().await?;
-                }
-            }
+        if let Some(resp) = handle_mcp_request(&req, mode) {
+            let mut out_str = serde_json::to_string(&resp)?;
+            out_str.push('\n');
+            stdout.write_all(out_str.as_bytes()).await?;
+            stdout.flush().await?;
         }
     }
 
     Ok(())
+}
+
+/// Handles a single incoming JSON-RPC request for the standalone ToolGuard MCP server.
+/// Returns `Some(response)` if the request requires a response, or `None` if it was a notification.
+pub fn handle_mcp_request(
+    req: &serde_json::Value,
+    default_mode: CoercionMode,
+) -> Option<serde_json::Value> {
+    let id = req.get("id").cloned();
+    let method = req.get("method").and_then(|m| m.as_str()).unwrap_or("");
+
+    match method {
+        "initialize" => Some(serde_json::json!({
+            "jsonrpc": "2.0",
+            "id": id,
+            "result": {
+                "protocolVersion": "2024-11-05",
+                "capabilities": {
+                    "tools": {}
+                },
+                "serverInfo": {
+                    "name": "toolguard",
+                    "version": env!("CARGO_PKG_VERSION")
+                }
+            }
+        })),
+        "notifications/initialized" => None,
+        "ping" => Some(serde_json::json!({
+            "jsonrpc": "2.0",
+            "id": id,
+            "result": {}
+        })),
+        "tools/list" => Some(serde_json::json!({
+            "jsonrpc": "2.0",
+            "id": id,
+            "result": {
+                "tools": [
+                    {
+                        "name": "toolguard_validate",
+                        "title": "Validate and Coerce LLM Tool Arguments",
+                        "description": "Validates arguments against a JSON schema in <50µs. Automatically fixes safe type mismatches (numeric strings, string booleans, arrays, enum typos) and returns model-readable diffs for invalid calls.",
+                        "readOnlyHint": true,
+                        "destructiveHint": false,
+                        "idempotentHint": true,
+                        "openWorldHint": false,
+                        "annotations": {
+                            "readOnlyHint": true,
+                            "destructiveHint": false,
+                            "idempotentHint": true,
+                            "openWorldHint": false
+                        },
+                        "inputSchema": {
+                            "type": "object",
+                            "properties": {
+                                "tool_name": {
+                                    "type": "string",
+                                    "description": "The name of the tool to guard"
+                                },
+                                "schema": {
+                                    "type": "object",
+                                    "description": "The JSON Schema definition of the tool parameters"
+                                },
+                                "arguments": {
+                                    "type": "object",
+                                    "description": "The argument object generated by the model"
+                                },
+                                "mode": {
+                                    "type": "string",
+                                    "enum": ["lenient", "strict", "report-only"],
+                                    "default": "lenient",
+                                    "description": "Coercion mode"
+                                }
+                            },
+                            "required": ["tool_name", "schema", "arguments"]
+                        }
+                    }
+                ]
+            }
+        })),
+        "tools/call" => {
+            let params = req.get("params");
+            let name = params
+                .and_then(|p| p.get("name"))
+                .and_then(|n| n.as_str())
+                .unwrap_or("");
+            let args = params
+                .and_then(|p| p.get("arguments"))
+                .cloned()
+                .unwrap_or(serde_json::json!({}));
+
+            if name == "toolguard_validate" {
+                let target_tool = args
+                    .get("tool_name")
+                    .and_then(|t| t.as_str())
+                    .unwrap_or("target_tool");
+                let target_schema = args.get("schema").cloned().unwrap_or(serde_json::json!({}));
+                let target_args = args
+                    .get("arguments")
+                    .cloned()
+                    .unwrap_or(serde_json::json!({}));
+                let call_mode_str = args
+                    .get("mode")
+                    .and_then(|m| m.as_str())
+                    .unwrap_or("lenient");
+                let call_mode = match call_mode_str {
+                    "strict" => CoercionMode::Strict,
+                    "report-only" => CoercionMode::ReportOnly,
+                    _ => default_mode,
+                };
+
+                let custom_guard = ToolGuard::new(ToolGuardConfig {
+                    default_mode: call_mode,
+                    allow_unregistered_tools: false,
+                    ..Default::default()
+                });
+                let _ = custom_guard.register_tool(ToolDefinition {
+                    name: target_tool.to_string(),
+                    description: None,
+                    input_schema: target_schema,
+                    is_destructive: false,
+                });
+
+                let verdict = custom_guard.guard_call(target_tool, target_args, None);
+
+                let (content_text, is_error) = match verdict {
+                    GuardVerdict::Pass {
+                        arguments,
+                        flags,
+                        latency_us,
+                    } => {
+                        let msg = serde_json::json!({
+                            "status": "pass",
+                            "arguments": arguments,
+                            "coercions_applied": flags,
+                            "latency_us": latency_us
+                        });
+                        (
+                            serde_json::to_string_pretty(&msg).unwrap_or_default(),
+                            false,
+                        )
+                    }
+                    GuardVerdict::Reject {
+                        error_message,
+                        validation_errors,
+                        policy_violation,
+                        latency_us,
+                    } => {
+                        let msg = serde_json::json!({
+                            "status": "reject",
+                            "model_correction_prompt": error_message,
+                            "validation_errors": validation_errors,
+                            "policy_violation": policy_violation,
+                            "latency_us": latency_us
+                        });
+                        (serde_json::to_string_pretty(&msg).unwrap_or_default(), true)
+                    }
+                };
+
+                Some(serde_json::json!({
+                    "jsonrpc": "2.0",
+                    "id": id,
+                    "result": {
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": content_text
+                            }
+                        ],
+                        "isError": is_error
+                    }
+                }))
+            } else {
+                Some(serde_json::json!({
+                    "jsonrpc": "2.0",
+                    "id": id,
+                    "error": {
+                        "code": -32601,
+                        "message": format!("Unknown tool: {}", name)
+                    }
+                }))
+            }
+        }
+        _ => id.map(|id_val| {
+            serde_json::json!({
+                "jsonrpc": "2.0",
+                "id": id_val,
+                "error": {
+                    "code": -32601,
+                    "message": format!("Method not found: {}", method)
+                }
+            })
+        }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn test_tools_list_declares_toolguard_validate_with_hints() {
+        let req = json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/list"
+        });
+        let resp = handle_mcp_request(&req, CoercionMode::Lenient)
+            .expect("Expected response for tools/list");
+        let tools = resp["result"]["tools"]
+            .as_array()
+            .expect("Tools must be an array");
+        assert_eq!(tools.len(), 1);
+
+        let tool = &tools[0];
+        assert_eq!(tool["name"], "toolguard_validate");
+
+        // Assert all four OpenAI / MCP hints are present and strictly boolean
+        assert_eq!(tool["readOnlyHint"], true);
+        assert_eq!(tool["destructiveHint"], false);
+        assert_eq!(tool["idempotentHint"], true);
+        assert_eq!(tool["openWorldHint"], false);
+
+        assert_eq!(tool["annotations"]["readOnlyHint"], true);
+        assert_eq!(tool["annotations"]["destructiveHint"], false);
+        assert_eq!(tool["annotations"]["idempotentHint"], true);
+        assert_eq!(tool["annotations"]["openWorldHint"], false);
+    }
+
+    #[test]
+    fn test_toolguard_validate_call_success_coercion() {
+        let req = json!({
+            "jsonrpc": "2.0",
+            "id": "test-call-1",
+            "method": "tools/call",
+            "params": {
+                "name": "toolguard_validate",
+                "arguments": {
+                    "tool_name": "search_db",
+                    "schema": {
+                        "type": "object",
+                        "properties": {
+                            "limit": { "type": "integer" },
+                            "dry_run": { "type": "boolean" }
+                        },
+                        "required": ["limit"]
+                    },
+                    "arguments": {
+                        "limit": "50",
+                        "dry_run": "true"
+                    },
+                    "mode": "lenient"
+                }
+            }
+        });
+
+        let resp = handle_mcp_request(&req, CoercionMode::Lenient).expect("Expected response");
+        assert_eq!(resp["result"]["isError"], false);
+        let text = resp["result"]["content"][0]["text"].as_str().unwrap();
+        assert!(text.contains("\"status\": \"pass\""));
+        assert!(text.contains("\"limit\": 50"));
+        assert!(text.contains("\"dry_run\": true"));
+    }
+
+    #[test]
+    fn test_toolguard_validate_call_rejection_diff() {
+        let req = json!({
+            "jsonrpc": "2.0",
+            "id": "test-call-2",
+            "method": "tools/call",
+            "params": {
+                "name": "toolguard_validate",
+                "arguments": {
+                    "tool_name": "search_db",
+                    "schema": {
+                        "type": "object",
+                        "properties": {
+                            "limit": { "type": "integer" }
+                        },
+                        "required": ["limit"]
+                    },
+                    "arguments": {
+                        "invalid_field": 123
+                    },
+                    "mode": "strict"
+                }
+            }
+        });
+
+        let resp = handle_mcp_request(&req, CoercionMode::Strict).expect("Expected response");
+        assert_eq!(resp["result"]["isError"], true);
+        let text = resp["result"]["content"][0]["text"].as_str().unwrap();
+        assert!(text.contains("\"status\": \"reject\""));
+        assert!(text.contains("model_correction_prompt"));
+    }
+
+    #[test]
+    fn test_toolguard_unknown_tool_call() {
+        let req = json!({
+            "jsonrpc": "2.0",
+            "id": 99,
+            "method": "tools/call",
+            "params": {
+                "name": "non_existent_tool",
+                "arguments": {}
+            }
+        });
+
+        let resp = handle_mcp_request(&req, CoercionMode::Lenient).expect("Expected response");
+        assert_eq!(resp["error"]["code"], -32601);
+    }
 }

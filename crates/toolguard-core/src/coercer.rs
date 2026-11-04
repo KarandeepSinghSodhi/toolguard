@@ -90,7 +90,11 @@ impl Coercer {
         }
 
         // Support anyOf / oneOf schema unions
-        if let Some(union_schemas) = schema.get("anyOf").or_else(|| schema.get("oneOf")).and_then(|u| u.as_array()) {
+        if let Some(union_schemas) = schema
+            .get("anyOf")
+            .or_else(|| schema.get("oneOf"))
+            .and_then(|u| u.as_array())
+        {
             for sub_schema in union_schemas {
                 let candidate = self.coerce_value(sub_schema, val, path, flags);
                 if &candidate != val {
@@ -315,7 +319,10 @@ impl Coercer {
                     path: child_path.clone(),
                     key: k.clone(),
                 });
-            } else if !allowed_keys.contains(k.as_str()) && self.policy.prune_unknown_properties && properties.is_some() {
+            } else if !allowed_keys.contains(k.as_str())
+                && self.policy.prune_unknown_properties
+                && properties.is_some()
+            {
                 // Unknown property in an object with defined properties: prune if policy allows
                 flags.push(CoercionFlag::PrunedUnknownProperty {
                     path: child_path.clone(),
@@ -394,7 +401,12 @@ impl Coercer {
             let trimmed = s.trim().to_ascii_lowercase();
             let mut close_matches: Vec<(&str, usize)> = str_options
                 .iter()
-                .map(|opt| (*opt, damerau_levenshtein(&trimmed, &opt.to_ascii_lowercase())))
+                .map(|opt| {
+                    (
+                        *opt,
+                        damerau_levenshtein(&trimmed, &opt.to_ascii_lowercase()),
+                    )
+                })
                 .filter(|(_, dist)| *dist <= 1)
                 .collect();
 

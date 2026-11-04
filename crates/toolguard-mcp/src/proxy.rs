@@ -96,8 +96,8 @@ impl McpProxy {
                         if let Some(params_obj) = params.as_object_mut() {
                             params_obj.insert("arguments".to_string(), coerced);
                         }
-                        let rewritten_json = serde_json::to_string(&req)
-                            .unwrap_or_else(|_| line.to_string());
+                        let rewritten_json =
+                            serde_json::to_string(&req).unwrap_or_else(|_| line.to_string());
                         return ClientAction::ForwardToUpstream(rewritten_json);
                     }
                     GuardVerdict::Reject {

@@ -5,6 +5,7 @@
 [![Crates.io](https://img.shields.io/crates/v/toolguard-core.svg)](https://crates.io/crates/toolguard-core)
 [![Docs.rs](https://docs.rs/toolguard-core/badge.svg)](https://docs.rs/toolguard-core)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](LICENSE-MIT)
+[![M8ven Score](https://m8ven.ai/badge/mcp/karandeepsinghsodhi/toolguard)](https://m8ven.ai/mcp/karandeepsinghsodhi/toolguard?s=readme)
 
 ```text
  Agent / Client  ───> [ ToolGuard ] ───> Tool / MCP Server

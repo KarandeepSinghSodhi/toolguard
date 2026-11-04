@@ -69,10 +69,7 @@ pub fn format_json_pointer_path(pointer: &str) -> String {
         return "root".to_string();
     }
 
-    let segments: Vec<&str> = pointer
-        .split('/')
-        .filter(|s| !s.is_empty())
-        .collect();
+    let segments: Vec<&str> = pointer.split('/').filter(|s| !s.is_empty()).collect();
 
     let mut result = String::new();
     for seg in segments {
@@ -95,7 +92,10 @@ pub fn format_json_pointer_path(pointer: &str) -> String {
 
 fn extract_expected_from_schema(schema: &Value, path: &str) -> Option<String> {
     if path == "root" {
-        return schema.get("type").and_then(|t| t.as_str()).map(|s| s.to_string());
+        return schema
+            .get("type")
+            .and_then(|t| t.as_str())
+            .map(|s| s.to_string());
     }
 
     let mut current_schema = schema;

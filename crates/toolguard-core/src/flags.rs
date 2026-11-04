@@ -31,9 +31,7 @@ pub enum CoercionFlag {
         coerced: String,
     },
     /// A bare scalar value was wrapped into a single-element array where schema expected array.
-    WrappedScalarInArray {
-        path: String,
-    },
+    WrappedScalarInArray { path: String },
     /// An enum value was matched case-insensitively against the allowed schema enum values.
     EnumCaseNormalized {
         path: String,
@@ -48,10 +46,7 @@ pub enum CoercionFlag {
         distance: usize,
     },
     /// An unknown property was pruned from the argument payload.
-    PrunedUnknownProperty {
-        path: String,
-        key: String,
-    },
+    PrunedUnknownProperty { path: String, key: String },
     /// A missing property was populated using its explicit JSON Schema default value.
     InjectedDefaultValue {
         path: String,
@@ -93,32 +88,70 @@ impl CoercionFlag {
 impl fmt::Display for CoercionFlag {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            CoercionFlag::StringToInteger { path, original, coerced } => {
+            CoercionFlag::StringToInteger {
+                path,
+                original,
+                coerced,
+            } => {
                 write!(f, "{path}: string \"{original}\" -> integer {coerced}")
             }
-            CoercionFlag::StringToFloat { path, original, coerced } => {
+            CoercionFlag::StringToFloat {
+                path,
+                original,
+                coerced,
+            } => {
                 write!(f, "{path}: string \"{original}\" -> float {coerced}")
             }
-            CoercionFlag::StringToBoolean { path, original, coerced } => {
+            CoercionFlag::StringToBoolean {
+                path,
+                original,
+                coerced,
+            } => {
                 write!(f, "{path}: string \"{original}\" -> boolean {coerced}")
             }
-            CoercionFlag::PrimitiveToString { path, original, coerced } => {
+            CoercionFlag::PrimitiveToString {
+                path,
+                original,
+                coerced,
+            } => {
                 write!(f, "{path}: primitive {original} -> string \"{coerced}\"")
             }
             CoercionFlag::WrappedScalarInArray { path } => {
                 write!(f, "{path}: wrapped scalar into single-element array")
             }
-            CoercionFlag::EnumCaseNormalized { path, original, matched } => {
-                write!(f, "{path}: enum case normalized \"{original}\" -> \"{matched}\"")
+            CoercionFlag::EnumCaseNormalized {
+                path,
+                original,
+                matched,
+            } => {
+                write!(
+                    f,
+                    "{path}: enum case normalized \"{original}\" -> \"{matched}\""
+                )
             }
-            CoercionFlag::EnumFuzzyMatched { path, original, matched, distance } => {
-                write!(f, "{path}: enum typo corrected (dist {distance}) \"{original}\" -> \"{matched}\"")
+            CoercionFlag::EnumFuzzyMatched {
+                path,
+                original,
+                matched,
+                distance,
+            } => {
+                write!(
+                    f,
+                    "{path}: enum typo corrected (dist {distance}) \"{original}\" -> \"{matched}\""
+                )
             }
             CoercionFlag::PrunedUnknownProperty { path, key } => {
                 write!(f, "{path}: pruned unknown property \"{key}\"")
             }
-            CoercionFlag::InjectedDefaultValue { path, key, default_value } => {
-                write!(f, "{path}: injected schema default for \"{key}\" -> {default_value}")
+            CoercionFlag::InjectedDefaultValue {
+                path,
+                key,
+                default_value,
+            } => {
+                write!(
+                    f,
+                    "{path}: injected schema default for \"{key}\" -> {default_value}"
+                )
             }
         }
     }

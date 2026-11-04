@@ -75,9 +75,7 @@ impl TelemetryManager {
         let (outcome, coercion_count, coercion_flags, val_err_count, policy_violation, raw_args) =
             match verdict {
                 GuardVerdict::Pass {
-                    arguments,
-                    flags,
-                    ..
+                    arguments, flags, ..
                 } => {
                     let flag_strings: Vec<String> = flags.iter().map(|f| f.to_string()).collect();
                     (

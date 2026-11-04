@@ -8,7 +8,17 @@
   "tools": [
     {
       "name": "toolguard_validate",
-      "description": "Validates arguments against a JSON schema in <50µs. Automatically fixes safe type mismatches (numeric strings, string booleans, arrays, enum typos) and returns model-readable diffs for invalid calls."
+      "description": "Validates arguments against a JSON schema in <50µs. Automatically fixes safe type mismatches (numeric strings, string booleans, arrays, enum typos) and returns model-readable diffs for invalid calls.",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
     }
   ]
 }

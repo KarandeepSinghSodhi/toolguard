@@ -44,10 +44,12 @@ impl SchemaRegistry {
 
     /// Registers a tool definition, pre-compiling its JSON Schema.
     pub fn register(&self, definition: ToolDefinition) -> Result<(), RegistryError> {
-        let validator = CompiledValidator::compile(definition.input_schema.clone())
-            .map_err(|source| RegistryError::Compilation {
-                tool: definition.name.clone(),
-                source,
+        let validator =
+            CompiledValidator::compile(definition.input_schema.clone()).map_err(|source| {
+                RegistryError::Compilation {
+                    tool: definition.name.clone(),
+                    source,
+                }
             })?;
 
         let registered = RegisteredTool {

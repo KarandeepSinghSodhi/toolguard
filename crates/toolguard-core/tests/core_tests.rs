@@ -1,7 +1,5 @@
 use serde_json::json;
-use toolguard_core::{
-    CoercionFlag, CoercionMode, GuardVerdict, ToolDefinition, ToolGuard,
-};
+use toolguard_core::{CoercionFlag, CoercionMode, GuardVerdict, ToolDefinition, ToolGuard};
 
 fn sample_search_tool() -> ToolDefinition {
     ToolDefinition::new(
@@ -44,7 +42,12 @@ fn test_successful_coercions_in_lenient_mode() {
     });
 
     let verdict = guard.guard_call("search", input, None);
-    if let GuardVerdict::Reject { ref error_message, ref validation_errors, .. } = verdict {
+    if let GuardVerdict::Reject {
+        ref error_message,
+        ref validation_errors,
+        ..
+    } = verdict
+    {
         eprintln!("REJECTION MESSAGE: {}", error_message);
         eprintln!("ERRORS: {:?}", validation_errors);
     }
@@ -65,12 +68,24 @@ fn test_successful_coercions_in_lenient_mode() {
             assert!(arguments.get("unknown_extra").is_none());
 
             // Verify flags were produced
-            assert!(flags.iter().any(|f| matches!(f, CoercionFlag::StringToInteger { .. })));
-            assert!(flags.iter().any(|f| matches!(f, CoercionFlag::StringToFloat { .. })));
-            assert!(flags.iter().any(|f| matches!(f, CoercionFlag::StringToBoolean { .. })));
-            assert!(flags.iter().any(|f| matches!(f, CoercionFlag::WrappedScalarInArray { .. })));
-            assert!(flags.iter().any(|f| matches!(f, CoercionFlag::EnumFuzzyMatched { .. })));
-            assert!(flags.iter().any(|f| matches!(f, CoercionFlag::PrunedUnknownProperty { .. })));
+            assert!(flags
+                .iter()
+                .any(|f| matches!(f, CoercionFlag::StringToInteger { .. })));
+            assert!(flags
+                .iter()
+                .any(|f| matches!(f, CoercionFlag::StringToFloat { .. })));
+            assert!(flags
+                .iter()
+                .any(|f| matches!(f, CoercionFlag::StringToBoolean { .. })));
+            assert!(flags
+                .iter()
+                .any(|f| matches!(f, CoercionFlag::WrappedScalarInArray { .. })));
+            assert!(flags
+                .iter()
+                .any(|f| matches!(f, CoercionFlag::EnumFuzzyMatched { .. })));
+            assert!(flags
+                .iter()
+                .any(|f| matches!(f, CoercionFlag::PrunedUnknownProperty { .. })));
 
             // Verify sub-millisecond execution
             println!("ToolGuard latency: {} microseconds", latency_us);
@@ -213,7 +228,10 @@ fn test_schema_default_value_injection() {
     let verdict = guard.guard_call("paginate_data", input, None);
     assert!(verdict.is_pass());
 
-    if let GuardVerdict::Pass { arguments, flags, .. } = verdict {
+    if let GuardVerdict::Pass {
+        arguments, flags, ..
+    } = verdict
+    {
         assert_eq!(arguments["dataset"], "customer_logs");
         assert_eq!(arguments["page"], 1);
         assert_eq!(arguments["page_size"], 50);
@@ -240,7 +258,10 @@ fn test_allow_unregistered_tools_passthrough() {
     let verdict = guard.guard_call("dynamic_third_party_tool", input.clone(), None);
     assert!(verdict.is_pass());
 
-    if let GuardVerdict::Pass { arguments, flags, .. } = verdict {
+    if let GuardVerdict::Pass {
+        arguments, flags, ..
+    } = verdict
+    {
         assert_eq!(arguments, input);
         assert!(flags.is_empty());
     } else {

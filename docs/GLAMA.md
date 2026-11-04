@@ -26,7 +26,7 @@ When prompted in the Admin/Dockerfile form on Glama:
 ToolGuard natively supports the Model Context Protocol over stdio:
 - Handles `initialize` returning `serverInfo` and capability metadata.
 - Handles `notifications/initialized`.
-- Handles `tools/list` advertising `toolguard_validate`.
+- Handles `tools/list` advertising `toolguard_validate` with full OpenAI & MCP hints (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`).
 - Handles `tools/call` for live argument validation and safe coercion.
 
 Once the build finishes on Glama, your server score badge will automatically update from `pending` to an **A-grade** quality score.
