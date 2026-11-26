@@ -43,7 +43,7 @@ jobs:
           targets: ${{ matrix.target }}
 
       - name: Build binary
-        run: cargo build --release --target ${{ matrix.target }} -p toolguard-cli
+        run: cargo build --release --target ${{ matrix.target }} -p toolguard
 
       - name: Package artifact (Unix)
         if: matrix.os != 'windows-latest'

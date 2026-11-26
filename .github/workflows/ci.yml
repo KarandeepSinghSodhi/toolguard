@@ -37,4 +37,4 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Benchmark Verification
-        run: cargo run --release -p toolguard-cli -- bench --corpus-dir corpus
+        run: cargo run --release -p toolguard -- bench --corpus-dir corpus
